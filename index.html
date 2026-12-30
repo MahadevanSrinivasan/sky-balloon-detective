@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sky-Balloon World Detective</title>
+  <style>
+    :root {
+      --bg-deep: #060b1a;
+      --glass-bg: rgba(12, 24, 52, 0.78);
+      --glass-border: rgba(125, 211, 252, 0.32);
+      --glass-strong: rgba(10, 20, 44, 0.9);
+      --accent-gold: #fbbf24;
+      --accent-cyan: #38bdf8;
+      --accent-mint: #34d399;
+      --accent-coral: #fb7185;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --shadow-soft: 0 12px 36px rgba(0, 0, 0, 0.45);
+      --font-sans: "Fredoka", "Nunito", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #102046 0%, #060b1a 75%);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+    }
+
+    #globe-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #globe-canvas.dragging {
+      cursor: grabbing;
+    }
+
+    #globe-canvas.pointer {
+      cursor: pointer;
+    }
+
+    /* ---------- Top HUD ---------- */
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .glass-pill {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 6px 14px;
+      box-shadow: var(--shadow-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .brand-pill {
+      padding: 6px 14px 6px 10px;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .brand-icon {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #f97316, #fbbf24);
+      border-radius: 50%;
+      font-size: 14px;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 3px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.45);
+    }
+
+    .stat-pill {
+      padding: 6px 12px;
+      font-size: 14px;
+    }
+
+    .stat-pill .val {
+      color: var(--accent-gold);
+    }
+
+    .hud-btn {
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      transform: translateY(-1px);
+      background: rgba(20, 40, 82, 0.9);
+      border-color: var(--accent-cyan);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.97);
+    }
+
+    .hud-btn.passport-btn {
+      border-color: rgba(52, 211, 153, 0.5);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(14, 165, 233, 0.28));
+    }
+
+    /* ---------- Bottom Case Dock ---------- */
+    #case-dock, #explore-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(680px, calc(100% - 28px));
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 22px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow-soft);
+      z-index: 20;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .case-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .case-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(249, 115, 22, 0.22));
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+
+    .case-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mini-btn {
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.65);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mini-btn:hover {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent-cyan);
+    }
+
+    .mini-btn.hint-btn {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: rgba(251, 191, 36, 0.16);
+      color: #fef08a;
+    }
+
+    .mini-btn.hint-btn:hover {
+      background: rgba(251, 191, 36, 0.3);
+    }
+
+    #case-clue {
+      font-size: 17px;
+      line-height: 1.42;
+      font-weight: 600;
+      color: #ffffff;
+      margin: 0;
+    }
+
+    #case-hints-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .hint-chip {
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    #case-feedback {
+      margin-top: 9px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      background: rgba(251, 113, 133, 0.18);
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      color: #fecdd3;
+    }
+
+    #case-feedback.info {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+    }
+
+    #explore-dock {
+      text-align: center;
+      padding: 12px 18px;
+    }
+
+    #explore-dock p {
+      margin: 0;
+      font-size: 15px;
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    #explore-dock span.hl {
+      color: var(--accent-gold);
+      font-weight: 800;
+    }
+
+    /* ---------- Title Overlay ---------- */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 50%, rgba(6, 11, 26, 0.25) 0%, rgba(6, 11, 26, 0.65) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      width: min(520px, 100%);
+      background: rgba(10, 21, 48, 0.84);
+      border: 1.5px solid rgba(125, 211, 252, 0.42);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 30px;
+      padding: 32px 28px 28px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 40px rgba(56, 189, 248, 0.18);
+    }
+
+    .title-badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    .title-card h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 5vw, 40px);
+      line-height: 1.1;
+      background: linear-gradient(135deg, #ffffff 0%, #fde68a 55%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .title-card p.subtitle {
+      margin: 0 0 22px;
+      font-size: 15.5px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .title-features {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .feat-chip {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .feat-chip .emoji {
+      display: block;
+      font-size: 20px;
+      margin-bottom: 4px;
+    }
+
+    .title-btns {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      border: none;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 13px 24px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(245, 158, 11, 0.55);
+    }
+
+    .btn-secondary {
+      border: 1.5px solid rgba(125, 211, 252, 0.5);
+      background: rgba(14, 165, 233, 0.18);
+      color: #e0f2fe;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 12px 20px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      background: rgba(14, 165, 233, 0.32);
+    }
+
+    .controls-hint {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    /* ---------- Discovery Modal ---------- */
+    #discovery-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(4, 10, 24, 0.45);
+      pointer-events: auto;
+    }
+
+    .discovery-card {
+      width: min(500px, 100%);
+      background: var(--glass-strong);
+      border: 2px solid rgba(251, 191, 36, 0.65);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 28px;
+      padding: 24px 24px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 35px rgba(251, 191, 36, 0.22);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .disc-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .flag-box {
+      width: 68px;
+      height: 48px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      flex-shrink: 0;
+      background: #1e293b;
+    }
+
+    .flag-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .disc-titles h2 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.15;
+      color: #ffffff;
+    }
+
+    .disc-continent {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .stamp-ribbon {
+      margin-left: auto;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      border: 2px dashed rgba(255, 255, 255, 0.7);
+      transform: rotate(-6deg);
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .disc-facts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .fact-tile {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .fact-tile .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #94a3b8;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .fact-tile .value {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.25;
+    }
+
+    .dino-box {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.14), rgba(249, 115, 22, 0.12));
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      border-radius: 16px;
+      padding: 13px 15px;
+      margin-bottom: 18px;
+    }
+
+    .dino-box .dino-header {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fde68a;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 5px;
+    }
+
+    .dino-box .dino-text {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: #fffbeb;
+    }
+
+    .disc-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* ---------- World Passport Modal ---------- */
+    #passport-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 10, 24, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .passport-book {
+      width: min(860px, 100%);
+      max-height: min(88vh, 760px);
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(160deg, #0f2147 0%, #09142e 100%);
+      border: 2px solid rgba(251, 191, 36, 0.55);
+      border-radius: 26px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+    }
+
+    .passport-header {
+      padding: 18px 22px 14px;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.16), rgba(56, 189, 248, 0.12));
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .passport-title-wrap h2 {
+      margin: 0;
+      font-size: 22px;
+      color: #fde68a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .passport-title-wrap p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .passport-close {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .passport-close:hover {
+      background: rgba(251, 113, 133, 0.35);
+    }
+
+    .continent-bars {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      padding: 12px 22px;
+      background: rgba(0, 0, 0, 0.2);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .cont-bar-item {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+
+    .cont-bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 5px;
+    }
+
+    .cont-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .cont-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      transition: width 0.3s ease;
+    }
+
+    .passport-grid {
+      padding: 16px 22px 22px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .stamp-card {
+      border-radius: 16px;
+      padding: 12px 10px;
+      text-align: center;
+      position: relative;
+      transition: transform 0.15s ease;
+    }
+
+    .stamp-card.locked {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1.5px dashed rgba(148, 163, 184, 0.3);
+      color: #64748b;
+    }
+
+    .stamp-card.collected {
+      background: linear-gradient(155deg, rgba(56, 189, 248, 0.16), rgba(16, 185, 129, 0.14));
+      border: 1.5px solid rgba(52, 211, 153, 0.55);
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    .stamp-card.collected:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-gold);
+    }
+
+    .stamp-flag {
+      width: 48px;
+      height: 34px;
+      margin: 0 auto 7px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .stamp-flag svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stamp-silhouette {
+      width: 44px;
+      height: 34px;
+      margin: 0 auto 7px;
+      border-radius: 8px;
+      border: 1.5px dashed rgba(148, 163, 184, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: #475569;
+    }
+
+    .stamp-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-bottom: 2px;
+    }
+
+    .stamp-card.locked .stamp-name {
+      color: #64748b;
+    }
+
+    .stamp-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .stamp-seal {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #10b981;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.5);
+    }
+
+    @media (max-width: 740px) {
+      .continent-bars {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .passport-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .disc-facts-grid {
+        grid-template-columns: 1fr;
+      }
+      .title-features {
+        grid-template-columns: 1fr;
+      }
+      #case-clue {
+        font-size: 15px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .passport-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="globe-canvas" aria-label="Interactive 3D Earth Globe"></canvas>
+
+  <!-- Top HUD -->
+  <header id="hud">
+    <div class="hud-group">
+      <div class="glass-pill brand-pill">
+        <span class="brand-icon" aria-hidden="true">🎈</span>
+        <span>Sky-Balloon Detective</span>
+      </div>
+      <div class="mode-switch" role="tablist" aria-label="Game Mode">
+        <button id="mode-detective" class="mode-btn active" type="button">🕵️ Detective</button>
+        <button id="mode-explore" class="mode-btn" type="button">🧭 Explore</button>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <div class="glass-pill stat-pill" title="Current Streak">🔥 <span id="stat-streak" class="val">0</span></div>
+      <div class="glass-pill stat-pill" title="Detective Score">⭐ <span id="stat-score" class="val">0</span></div>
+      <button id="btn-passport" class="hud-btn passport-btn" type="button">
+        🛂 Passport <span id="stat-passport">0/20</span>
+      </button>
+      <button id="btn-mute" class="hud-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+    </div>
+  </header>
+
+  <!-- Detective Case Dock -->
+  <section id="case-dock" class="hidden" aria-live="polite">
+    <div class="case-header">
+      <span id="case-badge" class="case-badge">🔎 Case #1</span>
+      <div class="case-actions">
+        <button id="btn-hint" class="mini-btn hint-btn" type="button">💡 Hint (H)</button>
+        <button id="btn-skip" class="mini-btn" type="button">⏭ Next Case</button>
+      </div>
+    </div>
+    <p id="case-clue">Spin the globe and click a glowing pin to fly your hot-air balloon!</p>
+    <div id="case-hints-list"></div>
+    <div id="case-feedback" class="hidden"></div>
+  </section>
+
+  <!-- Explore Mode Dock -->
+  <section id="explore-dock" class="hidden">
+    <p>🧭 <span class="hl">Explore Mode:</span> Drag or use Arrow Keys to spin Earth, then click any glowing pin to fly there and discover its dinosaur fossil!</p>
+  </section>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-badge">🌍 Interactive 3D Geography Adventure</div>
+      <h1>Sky-Balloon World Detective</h1>
+      <p class="subtitle">Pilot your hot-air balloon across a spinning 3D Earth, crack detective clues, and stamp all 20 countries &amp; real dinosaur fossils in your World Passport!</p>
+      <div class="title-features">
+        <div class="feat-chip"><span class="emoji">🗺️</span>20 Countries &amp; 6 Continents</div>
+        <div class="feat-chip"><span class="emoji">🦖</span>Real Dinosaur Fossils</div>
+        <div class="feat-chip"><span class="emoji">🛂</span>World Passport Stamps</div>
+      </div>
+      <div class="title-btns">
+        <button id="btn-start-detective" class="btn-primary" type="button">🎈 Start Detective Mission</button>
+        <button id="btn-start-explore" class="btn-secondary" type="button">🧭 Free Explore</button>
+      </div>
+      <div class="controls-hint">Drag globe to spin • Arrow keys / WASD • Click pins to fly • Press M to mute</div>
+    </div>
+  </div>
+
+  <!-- Discovery Modal -->
+  <div id="discovery-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="disc-country">
+    <div class="discovery-card">
+      <div class="disc-top">
+        <div id="disc-flag" class="flag-box"></div>
+        <div class="disc-titles">
+          <h2 id="disc-country">Japan</h2>
+          <span id="disc-continent" class="disc-continent">Asia</span>
+        </div>
+        <div id="disc-stamp-status" class="stamp-ribbon">★ STAMPED!</div>
+      </div>
+
+      <div class="disc-facts-grid">
+        <div class="fact-tile">
+          <div class="label">🏛️ Capital</div>
+          <div id="disc-capital" class="value">Tokyo</div>
+        </div>
+        <div class="fact-tile">
+          <div class="label">🌿 Biome</div>
+          <div id="disc-biome" class="value">Volcanic Islands</div>
+        </div>
+        <div class="fact-tile">
+          <div class="label">🗼 Landmark</div>
+          <div id="disc-landmark" class="value">Mount Fuji</div>
+        </div>
+      </div>
+
+      <div class="dino-box">
+        <div class="dino-header">🦴 Dinosaur &amp; Science Discovery: <span id="disc-fossil-name">Fukuisaurus</span></div>
+        <p id="disc-fossil-fact" class="dino-text">Fossil fact goes here.</p>
+      </div>
+
+      <div class="disc-footer">
+        <button id="btn-disc-next" class="btn-primary" type="button">Next Case →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- World Passport Modal -->
+  <div id="passport-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="passport-heading">
+    <div class="passport-book">
+      <div class="passport-header">
+        <div class="passport-title-wrap">
+          <h2 id="passport-heading">🛂 World Explorer Passport</h2>
+          <p>Collected <strong id="passport-count">0 / 20</strong> country stamps — click any stamped country to re-read its dinosaur discovery!</p>
+        </div>
+        <button id="btn-passport-close" class="passport-close" type="button" aria-label="Close Passport">✕</button>
+      </div>
+
+      <div id="passport-continents" class="continent-bars"></div>
+      <div id="passport-grid" class="passport-grid"></div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
